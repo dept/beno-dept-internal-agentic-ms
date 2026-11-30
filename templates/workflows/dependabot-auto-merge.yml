@@ -51,9 +51,21 @@ jobs:
         id: meta
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
 
+      # Never a package that migrates a database on startup, whatever dependabot.yml says:
+      # Episerver/Optimizely, Umbraco and Hangfire can change the schema, which cannot be rolled
+      # back, so even a patch bump is merged by a person. scripts/gen-dependabot.sh ignores the
+      # CMS packages; this holds when a hand-edited dependabot.yml lost that. Hangfire is not
+      # ignored there: its pull requests still open, they just never merge on their own.
+      # `contains` is case-insensitive and also sees every name in a grouped pull request.
       - name: Wait for every check to pass
         id: checks
-        if: steps.meta.outputs.update-type == 'version-update:semver-patch'
+        if: >-
+          steps.meta.outputs.update-type == 'version-update:semver-patch'
+          && !contains(steps.meta.outputs.dependency-names, 'EPiServer.')
+          && !contains(steps.meta.outputs.dependency-names, 'Optimizely.')
+          && !contains(steps.meta.outputs.dependency-names, 'Advanced.CMS.')
+          && !contains(steps.meta.outputs.dependency-names, 'Umbraco.')
+          && !contains(steps.meta.outputs.dependency-names, 'Hangfire.')
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

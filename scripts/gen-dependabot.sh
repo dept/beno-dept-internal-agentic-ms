@@ -78,11 +78,12 @@ emit() {
     echo "      - dependency-name: \"*\""
     echo "        update-types: [\"version-update:semver-major\"]"
     if [[ "$eco" == "nuget" ]]; then
-      # A CMS package owns database state: Episerver/Optimizely can update the
-      # schema on startup, and a migrated database cannot be rolled back. A patch
-      # bump of one is not safe to merge into an environment branch, so Dependabot
-      # skips them and the team upgrades the CMS on purpose, in a ticket.
-      for pkg in 'EPiServer.*' 'Optimizely.*' 'Advanced.CMS.*'; do
+      # A CMS package owns database state: Episerver/Optimizely and Umbraco can
+      # update the schema on startup, and a migrated database cannot be rolled
+      # back. A patch bump of one is not safe to merge into an environment branch,
+      # so Dependabot skips them and the team upgrades the CMS on purpose, in a
+      # ticket. templates/workflows/dependabot-auto-merge.yml refuses the same list.
+      for pkg in 'EPiServer.*' 'Optimizely.*' 'Advanced.CMS.*' 'Umbraco.*'; do
         echo "      - dependency-name: \"$pkg\""
       done
     fi
