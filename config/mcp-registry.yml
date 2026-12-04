@@ -48,13 +48,15 @@ servers:
 
   storybook:
     display: "Storybook"
-    source: "Official — https://storybook.js.org/addons/@storybook/addon-mcp"
-    detect: ["storybook", "@storybook/react", "@storybook/nextjs"]
-    protocol: stdio
-    command: npx
-    args: ["-y", "@storybook/addon-mcp@10.6.0"]
-    note: "No env var required. Version pinned: an stdio MCP server launches with the developer's local tool access on every IDE start, so it is never resolved at run time."
-    last_verified: "2026-09-14"
+    source: "Official — https://storybook.js.org/docs/ai/mcp/overview"
+    detect: ["@storybook/addon-mcp"]
+    protocol: http
+    vscode_config:
+      type: "http"
+      url: "http://localhost:6006/mcp"
+    auth: "None (local dev server)"
+    note: "Served by the Storybook dev server through the @storybook/addon-mcp addon, which has no executable of its own, so it cannot run through npx. Install it in the project with `npx storybook add @storybook/addon-mcp`, then keep Storybook running. Change the port when the project runs Storybook on another one."
+    last_verified: "2026-12-04"
 
   # ─── CMS ──────────────────────────────────────────────────────────────────
 
@@ -72,14 +74,15 @@ servers:
 
   storyblok:
     display: "Storyblok"
-    source: "Official — https://www.storyblok.com/docs/mcp-server"
+    source: "Official — https://www.storyblok.com/docs/tooling/mcp-server/setup"
     detect: ["@storyblok/react", "@storyblok/js", "storyblok-js-client"]
-    protocol: stdio
-    command: npx
-    args: ["-y", "@storyblok/mcp"]
-    env_var: "STORYBLOK_TOKEN"
-    note: "Personal access token from My Account → API Keys"
-    last_verified: "2026-06-17"
+    protocol: http
+    vscode_config:
+      type: "http"
+      url: "https://mcp.storyblok.com/mcp"
+    auth: "OAuth (browser flow on first connect)"
+    note: "Remote server over the Management API. No npm package, no token env var. Grant only the spaces and permissions the agent needs when signing in."
+    last_verified: "2026-12-04"
 
   # ─── E-commerce ───────────────────────────────────────────────────────────
 
@@ -97,13 +100,15 @@ servers:
 
   prisma:
     display: "Prisma ORM"
-    source: "Official — https://www.prisma.io/docs/orm/more/development-environment/mcp-server"
+    source: "Official — https://www.prisma.io/docs/ai/tools/mcp-server"
     detect: ["@prisma/client", "prisma"]
-    protocol: stdio
-    command: npx
-    args: ["-y", "prisma-mcp"]
-    note: "Reads prisma/schema.prisma directly — no env var required. Do NOT confuse with @prismatic-io/prism-mcp which is for the Prismatic integration platform."
-    last_verified: "2026-06-17"
+    protocol: http
+    vscode_config:
+      type: "http"
+      url: "https://mcp.prisma.io/mcp"
+    auth: "OAuth (Prisma account, pick a workspace on first connect)"
+    note: "Remote server. No npm package, no token env var. Its tools manage Prisma Postgres and search the Prisma docs; a project on another database gets the docs search only. Do NOT confuse with @prismatic-io/prism-mcp which is for the Prismatic integration platform."
+    last_verified: "2026-12-04"
 
   prismatic:
     display: "Prismatic (integration platform)"
