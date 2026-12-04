@@ -5,7 +5,8 @@
 #   - Each entry has a `last_verified` date (YYYY-MM-DD)
 #   - Entries not verified in >90 days should be re-checked
 #   - Re-checking is a manual pass over this file, no script does it for you
-#   - When verifying: check npm/pypi package exists, URL resolves, transport matches
+#   - When verifying: stdio entries, check the npm/pypi package exists and has an executable;
+#     http entries, check the URL answers (a 401/406 without a session is fine); transport matches
 #
 # ADDING ENTRIES:
 #   1. Only add servers with official/verified packages
@@ -25,7 +26,8 @@
 #
 # TRANSPORT TYPES (metadata — describes the protocol, not a JSON output field):
 #   stdio  — local process, launched via npx/node/uvx
-#   http   — remote server, uses OAuth or API key in Authorization header
+#   http   — remote server (OAuth or API key in Authorization header), or a local dev
+#            server that serves MCP itself (e.g. Storybook on localhost)
 #
 # JSON OUTPUT FORMAT:
 #   VS Code (.vscode/mcp.json)  → "servers" key; entries use "type": "stdio" or "type": "http"
@@ -49,13 +51,13 @@ servers:
   storybook:
     display: "Storybook"
     source: "Official — https://storybook.js.org/docs/ai/mcp/overview"
-    detect: ["@storybook/addon-mcp"]
+    detect: ["storybook", "@storybook/react", "@storybook/nextjs", "@storybook/addon-mcp"]
     protocol: http
     vscode_config:
       type: "http"
       url: "http://localhost:6006/mcp"
     auth: "None (local dev server)"
-    note: "Served by the Storybook dev server through the @storybook/addon-mcp addon, which has no executable of its own, so it cannot run through npx. Install it in the project with `npx storybook add @storybook/addon-mcp`, then keep Storybook running. Change the port when the project runs Storybook on another one."
+    note: "Served by the Storybook dev server through the @storybook/addon-mcp addon, which has no executable of its own, so it cannot run through npx. Install it in the project with `npx storybook add @storybook/addon-mcp`, then keep Storybook running. Wire it only when the project already has @storybook/addon-mcp in its dependencies; otherwise suggest the install in the completion summary instead of writing a dead entry. Take the port from the project's `storybook dev -p` script (6006 is the default)."
     last_verified: "2026-12-04"
 
   # ─── CMS ──────────────────────────────────────────────────────────────────
@@ -107,7 +109,7 @@ servers:
       type: "http"
       url: "https://mcp.prisma.io/mcp"
     auth: "OAuth (Prisma account, pick a workspace on first connect)"
-    note: "Remote server. No npm package, no token env var. Its tools manage Prisma Postgres and search the Prisma docs; a project on another database gets the docs search only. Do NOT confuse with @prismatic-io/prism-mcp which is for the Prismatic integration platform."
+    note: "Remote server. No npm package, no token env var. Its tools manage Prisma Postgres and search the Prisma docs; a project on another database gets the docs search only, so wire it only for projects on Prisma Postgres and skip it otherwise. Prisma ORM 7 also ships a local `npx prisma mcp` (migrate status/dev from the project's own install), removed in Prisma ORM 8, so it is not the default. Do NOT confuse with @prismatic-io/prism-mcp which is for the Prismatic integration platform."
     last_verified: "2026-12-04"
 
   prismatic:
