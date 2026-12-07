@@ -267,6 +267,8 @@ Ask, verbatim in spirit:
 
 > Generate `.github/dependabot.yml` for the ecosystems detected (security updates only for package ecosystems, weekly version updates for Docker and GitHub Actions)? Default yes. [yes / no]
 
+Package ecosystems then depend on the repository or org "Dependabot security updates" setting: with it off, they get no pull requests at all. Check it with `gh api repos/<owner>/<repo> --jq .security_and_analysis.dependabot_security_updates.status` (needs admin; a 404 or empty result means you cannot see it). Where it is not `enabled`, or you cannot see it, list it in the summary as an action for the delivery lead or DevOps to switch on.
+
 If **yes**: proceed as normal: the bootstrap one-liner (`scripts/install.sh`) already runs `scripts/gen-dependabot.sh` unconditionally at the end of the install; nothing else to do. In-session (Option B, no installer run), run `scripts/gen-dependabot.sh .` yourself.
 
 If **no**: if the bootstrap one-liner already generated `.github/dependabot.yml` before this question could be asked, delete it and note in the summary that Dependabot is not configured for this repository (it can be regenerated later with `bash scripts/gen-dependabot.sh .`). Once `.ai/.meta.yml` exists, `scripts/install.sh --update` leaves an absent `.github/dependabot.yml` absent, so the deletion holds. In-session, just skip the step.

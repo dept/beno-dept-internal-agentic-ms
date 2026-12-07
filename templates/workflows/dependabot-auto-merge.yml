@@ -14,6 +14,10 @@
 # branches, cherry-picks), a patch auto-merged into a work branch never reaches production;
 # point Dependabot at the default branch there and leave this off.
 #
+# Security updates always open against the default branch, whatever `target-branch` says, and
+# a patch-level security fix matches here too. With this on, such a fix merges straight into the
+# default branch: leave it off where a merge there releases without a test-branch promotion.
+#
 # Why it watches the checks itself instead of `gh pr merge --auto`:
 # `--auto` merges as soon as the branch rules are satisfied, and a ruleset with no
 # *required status checks* is satisfied the moment the pull request exists, so `--auto`
