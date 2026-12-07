@@ -56,7 +56,16 @@ emit() {
   else
     echo "      day: monday"
   fi
-  echo "    open-pull-requests-limit: 3"
+  # Package ecosystems get security updates only: a new release is not a reason
+  # to upgrade, so limit 0 turns their version updates off. Security updates
+  # ignore this limit (GitHub caps them at 10 open per repo), always target the
+  # default branch, and need the repo/org "Dependabot security updates" setting.
+  # Docker gets no GitHub advisories and actions only touch CI, so both keep
+  # weekly version updates.
+  case "$eco" in
+    docker|github-actions) echo "    open-pull-requests-limit: 3" ;;
+    *)                     echo "    open-pull-requests-limit: 0" ;;
+  esac
   # Dependabot rebases every open pull request when the base branch moves, and
   # each rebase re-runs the whole pipeline. Rebase on demand instead.
   echo "    rebase-strategy: disabled"
@@ -73,20 +82,29 @@ emit() {
     echo "      actions:"
     echo "        patterns: [\"*\"]"
     echo "        update-types: [\"minor\", \"major\"]"
+  elif [[ "$eco" != "docker" ]]; then
+    # One pull request per directory bundles the patch and minor security fixes.
+    # A fix that needs a major opens on its own, so a breaking bump cannot hold
+    # the others back. CMS packages stay out of the group: a CMS security fix is
+    # its own pull request, merged by a person in a ticket, and
+    # templates/workflows/dependabot-auto-merge.yml refuses them as well. No
+    # ignore rules here: a name ignore also suppresses security updates, which
+    # would hide a vulnerable CMS package instead of flagging it.
+    echo "    groups:"
+    echo "      security:"
+    echo "        applies-to: security-updates"
+    echo "        patterns: [\"*\"]"
+    if [[ "$eco" == "nuget" ]]; then
+      echo "        exclude-patterns:"
+      for pkg in 'EPiServer.*' 'Optimizely.*' 'Advanced.CMS.*' 'Umbraco.*'; do
+        echo "          - \"$pkg\""
+      done
+    fi
+    echo "        update-types: [\"patch\", \"minor\"]"
   else
     echo "    ignore:"
     echo "      - dependency-name: \"*\""
     echo "        update-types: [\"version-update:semver-major\"]"
-    if [[ "$eco" == "nuget" ]]; then
-      # A CMS package owns database state: Episerver/Optimizely and Umbraco can
-      # update the schema on startup, and a migrated database cannot be rolled
-      # back. A patch bump of one is not safe to merge into an environment branch,
-      # so Dependabot skips them and the team upgrades the CMS on purpose, in a
-      # ticket. templates/workflows/dependabot-auto-merge.yml refuses the same list.
-      for pkg in 'EPiServer.*' 'Optimizely.*' 'Advanced.CMS.*' 'Umbraco.*'; do
-        echo "      - dependency-name: \"$pkg\""
-      done
-    fi
     # A grouped pull request reports the highest update type it contains, so a
     # mixed minor+patch group can never be recognised as patch-only downstream.
     # Separate groups keep the patch pull request mergeable without a human.
@@ -115,7 +133,7 @@ fi
 
 mkdir -p "${TARGET_DIR}/.github"
 {
-  echo "# Managed by MS. Enable Dependabot security updates org-wide separately (GitHub settings)."
+  echo "# Managed by MS. Package ecosystems: security updates only (needs the GitHub \"Dependabot security updates\" setting)."
   echo "# Targets from tracked lockfiles/solutions. Private feeds need a 'registries:' block + CI secrets."
   echo "version: 2"
   echo "updates:"
