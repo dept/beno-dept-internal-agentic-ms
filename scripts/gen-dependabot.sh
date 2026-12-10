@@ -49,75 +49,39 @@ emit() {
   fi
   echo "    schedule:"
   echo "      interval: weekly"
-  # Package ecosystems land on Monday, actions on Tuesday. One ecosystem opening
-  # pull requests per day keeps a slow pipeline from building every branch at once.
-  if [[ "$eco" == "github-actions" ]]; then
-    echo "      day: tuesday"
-  else
-    echo "      day: monday"
-  fi
-  # Package ecosystems get security updates only: a new release is not a reason
-  # to upgrade, so limit 0 turns their version updates off. Security updates
-  # ignore this limit (GitHub caps them at 10 open per repo), always target the
-  # default branch, and need the repo/org "Dependabot security updates" setting.
-  # Docker gets no GitHub advisories and actions only touch CI, so both keep
-  # weekly version updates.
-  case "$eco" in
-    docker|github-actions) echo "    open-pull-requests-limit: 3" ;;
-    *)                     echo "    open-pull-requests-limit: 0" ;;
-  esac
+  # Required by the schema, inert here: it only paces version updates, which are
+  # off. Security updates open as soon as an advisory lands.
+  echo "      day: monday"
+  # Security updates only: a new release is not a reason to upgrade, so limit 0
+  # turns version updates off. Security updates ignore this limit (GitHub caps
+  # them at 10 open per repo), always target the default branch, and need the
+  # repo/org "Dependabot security updates" setting.
+  echo "    open-pull-requests-limit: 0"
   # Dependabot rebases every open pull request when the base branch moves, and
   # each rebase re-runs the whole pipeline. Rebase on demand instead.
   echo "    rebase-strategy: disabled"
-  if [[ "$eco" == "github-actions" ]]; then
-    # Majors are not ignored here: an action pinned to a major that stopped
-    # receiving fixes is the risk, and the blast radius is CI, not the product.
-    # Grouped so a week of action bumps is one pull request, not one per action.
-    # Split by update type so patch bumps can be merged on a green build
-    # without a human, while minors and majors stay a decision someone makes.
-    echo "    groups:"
-    echo "      actions-patch:"
+  # Security fixes are grouped per directory, split by update type: a grouped
+  # pull request reports its highest update type, so a separate patch group
+  # stays recognisable as patch-only for the auto-merge workflow. A fix that
+  # needs a major opens on its own, so a breaking bump cannot hold the others
+  # back. Packages that migrate a database on startup (CMS, Hangfire) stay out
+  # of the groups: each security fix for one is its own pull request, merged
+  # by a person, and templates/workflows/dependabot-auto-merge.yml refuses
+  # them as well. No ignore rules here: a name ignore also suppresses security
+  # updates, which would hide a vulnerable package instead of flagging it.
+  echo "    groups:"
+  for t in patch minor; do
+    echo "      security-$t:"
+    echo "        applies-to: security-updates"
     echo "        patterns: [\"*\"]"
-    echo "        update-types: [\"patch\"]"
-    echo "      actions:"
-    echo "        patterns: [\"*\"]"
-    echo "        update-types: [\"minor\", \"major\"]"
-  elif [[ "$eco" != "docker" ]]; then
-    # Security fixes are grouped per directory, split by update type: a grouped
-    # pull request reports its highest update type, so a separate patch group
-    # stays recognisable as patch-only for the auto-merge workflow. A fix that
-    # needs a major opens on its own, so a breaking bump cannot hold the others
-    # back. Packages that migrate a database on startup (CMS, Hangfire) stay out
-    # of the groups: each security fix for one is its own pull request, merged
-    # by a person, and templates/workflows/dependabot-auto-merge.yml refuses
-    # them as well. No ignore rules here: a name ignore also suppresses security
-    # updates, which would hide a vulnerable package instead of flagging it.
-    echo "    groups:"
-    for t in patch minor; do
-      echo "      security-$t:"
-      echo "        applies-to: security-updates"
-      echo "        patterns: [\"*\"]"
-      if [[ "$eco" == "nuget" ]]; then
-        echo "        exclude-patterns:"
-        for pkg in 'EPiServer*' 'Optimizely*' 'Advanced.CMS*' 'Umbraco*' 'Hangfire*'; do
-          echo "          - \"$pkg\""
-        done
-      fi
-      echo "        update-types: [\"$t\"]"
-    done
-  else
-    echo "    ignore:"
-    echo "      - dependency-name: \"*\""
-    echo "        update-types: [\"version-update:semver-major\"]"
-    # A grouped pull request reports the highest update type it contains, so a
-    # mixed minor+patch group can never be recognised as patch-only downstream.
-    # Separate groups keep the patch pull request mergeable without a human.
-    echo "    groups:"
-    echo "      patch:"
-    echo "        update-types: [\"patch\"]"
-    echo "      minor:"
-    echo "        update-types: [\"minor\"]"
-  fi
+    if [[ "$eco" == "nuget" ]]; then
+      echo "        exclude-patterns:"
+      for pkg in 'EPiServer*' 'Optimizely*' 'Advanced.CMS*' 'Umbraco*' 'uSync*' 'Hangfire*'; do
+        echo "          - \"$pkg\""
+      done
+    fi
+    echo "        update-types: [\"$t\"]"
+  done
 }
 
 # grep exits 1 on no matches; `|| true` keeps that from tripping set -e/pipefail.
@@ -127,17 +91,16 @@ csproj=$(ls_files '*.csproj' | dirs_for)
 nuget="$sln"; [[ -z "$nuget" ]] && nuget="$csproj"
 composer=$(ls_files 'composer.lock' '*/composer.lock' | dirs_for)
 bundler=$(ls_files 'Gemfile.lock' '*/Gemfile.lock' | dirs_for)
-docker=$(ls_files 'Dockerfile' '*/Dockerfile' | { grep -viE '/node_modules/' || true; } | dirs_for)
 actions=$(ls_files '.github/workflows/*' | head -1)
 
-if [[ -z "$npm$nuget$composer$bundler$docker$actions" ]]; then
-  echo "  ⊘ no tracked lockfiles or workflows found, no dependabot.yml written"
+if [[ -z "$npm$nuget$composer$bundler$actions" ]]; then
+  echo "  ⊘ no tracked lockfiles or workflows found (Dockerfiles are not covered: base images get no advisories), no dependabot.yml written"
   exit 0
 fi
 
 mkdir -p "${TARGET_DIR}/.github"
 {
-  echo "# Managed by MS. Package ecosystems: security updates only (needs the GitHub \"Dependabot security updates\" setting)."
+  echo "# Managed by MS. Security updates only (needs the GitHub \"Dependabot security updates\" setting)."
   echo "# Targets from tracked lockfiles/solutions. Private feeds need a 'registries:' block + CI secrets."
   echo "version: 2"
   echo "updates:"
@@ -145,7 +108,6 @@ mkdir -p "${TARGET_DIR}/.github"
   [[ -n "$nuget" ]]    && emit nuget "$nuget"
   [[ -n "$composer" ]] && emit composer "$composer"
   [[ -n "$bundler" ]]  && emit bundler "$bundler"
-  [[ -n "$docker" ]]   && emit docker "$docker"
   [[ -n "$actions" ]]  && emit github-actions "/"
 } > "$DEST"
 

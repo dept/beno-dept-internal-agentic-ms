@@ -265,25 +265,15 @@ https://raw.githubusercontent.com/dept/beno-dept-internal-agentic-ms/refs/heads/
 
 Ask, verbatim in spirit:
 
-> Generate `.github/dependabot.yml` for the ecosystems detected (security updates only for package ecosystems, weekly version updates for Docker and GitHub Actions)? Default yes. [yes / no]
+> Generate `.github/dependabot.yml` for the ecosystems detected (security updates only, for every ecosystem: no version-update pull requests)? Default yes. [yes / no]
 
-Package ecosystems then depend on the repository or org "Dependabot security updates" setting: with it off, they get no pull requests at all. Check it with `gh api repos/<owner>/<repo> --jq .security_and_analysis.dependabot_security_updates.status` (needs admin; a 404 or empty result means you cannot see it). Where it is not `enabled`, or you cannot see it, list it in the summary as an action for the delivery lead or DevOps to switch on.
+Every entry then depends on the repository or org "Dependabot security updates" setting: with it off, they get no pull requests at all. Check it with `gh api repos/<owner>/<repo> --jq .security_and_analysis.dependabot_security_updates.status` (needs admin; a 404 or empty result means you cannot see it). Where it is not `enabled`, or you cannot see it, list it in the summary as an action for the delivery lead or DevOps to switch on.
 
 If **yes**: proceed as normal: the bootstrap one-liner (`scripts/install.sh`) already runs `scripts/gen-dependabot.sh` unconditionally at the end of the install; nothing else to do. In-session (Option B, no installer run), run `scripts/gen-dependabot.sh .` yourself.
 
 If **no**: if the bootstrap one-liner already generated `.github/dependabot.yml` before this question could be asked, delete it and note in the summary that Dependabot is not configured for this repository (it can be regenerated later with `bash scripts/gen-dependabot.sh .`). Once `.ai/.meta.yml` exists, `scripts/install.sh --update` leaves an absent `.github/dependabot.yml` absent, so the deletion holds. In-session, just skip the step.
 
-**Which branch Dependabot targets (`target-branch`).** This only matters for the Docker entry: package ecosystems get security updates only, which ignore `target-branch` and always open against the default branch, and the `github-actions` entry stays on the default branch (see Phase 4c). Decide by data, not by branch name. Set `target-branch` to a work branch (develop, support, acceptance, test) only when that branch is merged into the default branch as a whole, so everything on it reaches production with the next promotion. Measure it:
-
-```bash
-gh pr list --state merged --base <default> --limit 30 --json headRefName \
-  --jq '[.[]|select(.headRefName=="<work-branch>")]|length'   # whole-branch promotion PRs
-gh api repos/<owner>/<repo>/compare/<default>...<work-branch> --jq .ahead_by
-```
-
-Promotion PRs present and a small `ahead_by` means the work branch drains: target it. Zero promotion PRs (the team ships through `release/*` branches, cherry-picks, or feature branches merged straight into the default branch) means it does not: leave `target-branch` off. A patch merged into a branch that never drains never reaches production, and Dependabot deletes its branch on merge, so the only way to ship it is a cherry-pick. Targeting the default branch instead keeps the `dependabot/*` branch alive until it ships: to test a bump first, merge that branch into the test environment branch, then merge the pull request into the default branch or fold it into the release branch, exactly like a feature branch. The next back-merge of the default branch brings it onto the work branch too. Do not configure both targets for the same ecosystem: it doubles the pull requests, lets the two environments drift to different versions, and conflicts in the lockfile on the next back-merge.
-
-Majors are not part of this decision: the generated Docker entry ignores `semver-major`, so upgrading a major stays normal feature work. A security fix that needs a major opens its own pull request against the default branch.
+**No `target-branch`.** Security updates ignore `target-branch` and always open against the default branch, and with version updates off nothing else uses it, so the generated entries leave it off. On a hand-edited config, drop it from every entry: there it only stops the entry's `groups` and other options from applying to security updates. A security fix that needs a major opens its own pull request against the default branch.
 
 ### Phase 1b: Team roster (ask, required)
 **Does:** Fills the `## Team` table of `project-context.md` (shape in
@@ -361,9 +351,7 @@ Ask, verbatim in spirit:
 
 > Install Dependabot patch auto-merge (merges once checks pass, dormant until the `DEPENDABOT_AUTO_MERGE` variable is set to `true`)? Minors and majors stay manual either way. Default yes. [yes / no]
 
-Auto-merge only makes sense where Dependabot targets a work branch that drains into the default branch (the Phase 1a measurement). Where Dependabot targets the default branch, an auto-merged patch goes straight to whatever a merge there triggers, usually production: answer no, or install it and leave the variable unset. Where it targets a work branch that does not drain, the Phase 1a rule already says not to target it; do not install auto-merge to paper over that.
-
-When you set `target-branch`, set it on the Docker entry only. Leave it off the `github-actions` entry unless the target branch actually carries a `.github/workflows` directory: Dependabot reads workflow files from the target branch, and on a branch without them the job aborts with `/action.yml or /.github/workflows/<anything>.yml not found`. Workflow files normally live on the default branch, so the `github-actions` entry belongs there too. Same rule for every package ecosystem: verify each configured directory exists on the target branch before pointing Dependabot at it.
+Generated configs open every pull request against the default branch (Phase 1a), so an auto-merged patch goes straight to whatever a merge there triggers, usually production. Where that releases without a test-branch promotion, answer no, or install it and leave the variable unset.
 
 If **yes**:
 1. Fetch `https://raw.githubusercontent.com/dept/beno-dept-internal-agentic-ms/main/templates/workflows/dependabot-auto-merge.yml` → write to `.github/workflows/dependabot-auto-merge.yml`. If that file already exists, show the diff and ask before overwriting.
@@ -495,7 +483,7 @@ After all phases complete, output:
 
 ### Phase 4c: Dependabot patch auto-merge
 - .github/workflows/dependabot-auto-merge.yml: [installed, dormant until DEPENDABOT_AUTO_MERGE=true / declined]
-- Dependabot target: [default branch / <work-branch>, drains: N promotion PRs in last 30]
+- Dependabot: [security updates only, default branch / not configured]
 
 ### Phase 4d: Branch hygiene
 - .github/workflows/branch-hygiene.yml + scripts/branch-hygiene.sh: [installed, dry run only until schedule is trusted / declined]
