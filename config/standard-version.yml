@@ -3,9 +3,13 @@
 # Bump this when templates, required files, or agent definitions change.
 
 standard:
-  version: "2.14.0"
-  release_date: "2026-12-07"
+  version: "2.14.1"
+  release_date: "2026-12-10"
   changelog:
+    - version: "2.14.1"
+      date: "2026-12-10"
+      changes:
+        - "scripts/gen-dependabot.sh: every ecosystem now gets security updates only, to keep Dependabot pull requests down to fixes that matter. GitHub Actions moves to `open-pull-requests-limit: 0` with the same `security-patch` and `security-minor` groups as the package ecosystems. Docker is no longer generated: GitHub has no advisories for base images, so with version updates off its entry would never open anything. `uSync*` joins the NuGet `exclude-patterns`, matching the auto-merge workflow guard that already refuses it. Existing projects keep their `dependabot.yml` until it is changed there."
     - version: "2.14.0"
       date: "2026-12-07"
       changes:
