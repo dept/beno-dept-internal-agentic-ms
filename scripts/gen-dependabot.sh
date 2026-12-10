@@ -49,13 +49,9 @@ emit() {
   fi
   echo "    schedule:"
   echo "      interval: weekly"
-  # Package ecosystems land on Monday, actions on Tuesday. One ecosystem opening
-  # pull requests per day keeps a slow pipeline from building every branch at once.
-  if [[ "$eco" == "github-actions" ]]; then
-    echo "      day: tuesday"
-  else
-    echo "      day: monday"
-  fi
+  # Required by the schema, inert here: it only paces version updates, which are
+  # off. Security updates open as soon as an advisory lands.
+  echo "      day: monday"
   # Security updates only: a new release is not a reason to upgrade, so limit 0
   # turns version updates off. Security updates ignore this limit (GitHub caps
   # them at 10 open per repo), always target the default branch, and need the
@@ -98,7 +94,7 @@ bundler=$(ls_files 'Gemfile.lock' '*/Gemfile.lock' | dirs_for)
 actions=$(ls_files '.github/workflows/*' | head -1)
 
 if [[ -z "$npm$nuget$composer$bundler$actions" ]]; then
-  echo "  ⊘ no tracked lockfiles or workflows found, no dependabot.yml written"
+  echo "  ⊘ no tracked lockfiles or workflows found (Dockerfiles are not covered: base images get no advisories), no dependabot.yml written"
   exit 0
 fi
 
