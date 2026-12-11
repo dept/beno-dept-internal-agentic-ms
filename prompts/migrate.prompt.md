@@ -344,21 +344,21 @@ repository.
 The project does not get `.github/workflows/maintainer.yml` and needs no `ANTHROPIC_API_KEY` or
 `CONFLUENCE_*` secret: the central repository holds them.
 
-### Phase 4c: Dependabot patch auto-merge (ask first, default yes)
-**Does:** Installs a workflow that merges Dependabot's patch-level pull requests once every check on them is green. Minor and major bumps stay a human decision. Patch-level security pull requests match too, and those always target the default branch, so the default-branch rule below applies to every repository with security updates on. Inline (no separate prompt file). **Always ask**, defaulting to yes, and ask the delivery lead, not only the developer running the migration: this hands a bot the right to move code into the base branch. The workflow ships dormant either way: its job only runs when the Actions variable `DEPENDABOT_AUTO_MERGE` is `true` (Settings > Secrets and variables > Actions > Variables), so the ask here decides whether the file exists at all, and the variable is the day-to-day on/off switch a team flips later without a new PR. Do not use the native `Allow auto-merge` setting for this: developers use it for their own pull requests, so it is already on in most repositories.
+### Phase 4c: Dependabot severity gate and patch auto-merge (ask first, default yes)
+**Does:** Installs a workflow with two jobs. The severity gate is live as soon as the file lands: it closes every Dependabot pull request that fixes only low or medium advisories, with a comment (the alert stays open for regular maintenance). The second job merges Dependabot's patch-level pull requests once every check on them is green. Minor and major bumps stay a human decision. Patch-level security pull requests match too, and those always target the default branch, so the default-branch rule below applies to every repository with security updates on. Inline (no separate prompt file). **Always ask**, defaulting to yes, and ask the delivery lead, not only the developer running the migration: this hands a bot the right to move code into the base branch. The auto-merge job ships dormant: it only runs when the Actions variable `DEPENDABOT_AUTO_MERGE` is `true` (Settings > Secrets and variables > Actions > Variables), so the ask here decides whether the file (and with it the severity gate) exists at all, and the variable is the day-to-day auto-merge switch a team flips later without a new PR. With auto-merge on, the gate keeps patch pull requests whatever their severity, because those merge themselves. Do not use the native `Allow auto-merge` setting for this: developers use it for their own pull requests, so it is already on in most repositories.
 
 Ask, verbatim in spirit:
 
-> Install Dependabot patch auto-merge (merges once checks pass, dormant until the `DEPENDABOT_AUTO_MERGE` variable is set to `true`)? Minors and majors stay manual either way. Default yes. [yes / no]
+> Install the Dependabot workflow? It closes pull requests that fix only low or medium advisories (their alerts stay open), and merges patch pull requests once checks pass, dormant until the `DEPENDABOT_AUTO_MERGE` variable is set to `true`. Minors and majors stay manual either way. Default yes. [yes / no]
 
-Generated configs open every pull request against the default branch (Phase 1a), so an auto-merged patch goes straight to whatever a merge there triggers, usually production. Where that releases without a test-branch promotion, answer no, or install it and leave the variable unset.
+Generated configs open every pull request against the default branch (Phase 1a), so an auto-merged patch goes straight to whatever a merge there triggers, usually production. Where that releases without a test-branch promotion, install it and leave the variable unset: the gate still filters, and nothing merges on its own.
 
 If **yes**:
 1. Fetch `https://raw.githubusercontent.com/dept/beno-dept-internal-agentic-ms/main/templates/workflows/dependabot-auto-merge.yml` → write to `.github/workflows/dependabot-auto-merge.yml`. If that file already exists, show the diff and ask before overwriting.
 2. Confirm this repo reports its pipeline back to the pull request (a check run or a commit status, e.g. an Azure DevOps build validation policy). The workflow refuses to merge when no checks report, so on a repo without pull request CI it is inert by design, not silently permissive. Where that pipeline runs outside GitHub Actions (Azure Pipelines, Jenkins), its check can register after a faster check went green: tell the delivery lead to set `DEPENDABOT_REQUIRED_CHECKS` to its check name (one name per line, exactly as the pull request's Checks list shows it) before turning auto-merge on.
-3. Tell the delivery lead the workflow is installed but inert: nothing merges until the repository variable is set (`gh variable set DEPENDABOT_AUTO_MERGE --body true`), and deleting it turns auto-merge off again. It needs no secret, `GITHUB_TOKEN` is enough. The workflow file must live on the branch Dependabot targets, because `pull_request_target` runs the copy on the pull request's base branch.
+3. Tell the delivery lead the severity gate is live right away (low and medium Dependabot pull requests get closed with a comment), and auto-merge is inert: nothing merges until the repository variable is set (`gh variable set DEPENDABOT_AUTO_MERGE --body true`), and deleting it turns auto-merge off again. It needs no secret, `GITHUB_TOKEN` is enough. The workflow file must live on the branch Dependabot targets, because `pull_request_target` runs the copy on the pull request's base branch.
 
-If **no**: skip it entirely, do not install the file. Dependabot's patch pull requests stay in the normal review queue with no auto-merge path.
+If **no**: skip it entirely, do not install the file. Every Dependabot pull request stays open in the normal review queue, with no severity gate and no auto-merge path.
 
 ### Phase 4d: Branch hygiene (ask first, default yes)
 **Does:** Installs a monthly workflow that classifies every branch into one of five tiers (delete,
@@ -481,8 +481,8 @@ After all phases complete, output:
 - Onboarding PR: [URL on dept/beno-dept-ms-agentic-context]
 - Owners: [handles], confluence_sync: [true / false, drafts only]
 
-### Phase 4c: Dependabot patch auto-merge
-- .github/workflows/dependabot-auto-merge.yml: [installed, dormant until DEPENDABOT_AUTO_MERGE=true / declined]
+### Phase 4c: Dependabot severity gate and patch auto-merge
+- .github/workflows/dependabot-auto-merge.yml: [installed (severity gate on, auto-merge dormant until DEPENDABOT_AUTO_MERGE=true) / declined]
 - Dependabot: [security updates only, default branch / not configured]
 
 ### Phase 4d: Branch hygiene
