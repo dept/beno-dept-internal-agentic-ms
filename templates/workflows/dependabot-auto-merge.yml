@@ -77,17 +77,19 @@ jobs:
         run: |
           set -uo pipefail
           keep() { echo "keep: $1"; echo "keep=true" >> "$GITHUB_OUTPUT"; exit 0; }
-          ids() { gh api "/advisories?ecosystem=$1&affects=$(jq -rn --arg v "$2" '$v|@uri')&per_page=100" \
-            --jq '.[] | "\(.ghsa_id) \(.severity)"' || return 1; }
-          # A person reopened it after an earlier close by this gate: their call, keep it.
-          gh pr view "$PR_URL" --json comments --jq '.comments[].body' | grep -q '^Closed by the severity gate' \
-            && keep "reopened after an earlier severity-gate close"
-          # One page of 100 advisories per version; paginate if a package ever has more.
+          ids() { gh api --paginate "/advisories?ecosystem=$1&affects=$(jq -rn --arg v "$2" '$v|@uri')&per_page=100" \
+            --jq '.[] | "\(.ghsa_id) \(.severity // "unknown")"' || return 1; }
+          # A person reopened it after an earlier close by this gate: their call, keep it. Only the
+          # gate's own comment counts, so nobody else can post the marker to skip the gate.
+          closes=$(gh pr view "$PR_URL" --json comments \
+            --jq '[.comments[] | select(.author.login == "github-actions" and (.body | startswith("Closed by the severity gate")))] | length') \
+            || keep "could not read pull request comments"
+          [[ $closes -eq 0 ]] || keep "reopened after an earlier severity-gate close"
           fixed=""
           while read -r eco name prev new; do
             case "$eco" in
-              npm|npm_and_yarn) eco=npm ;; nuget|composer|pip|maven|pub) ;;
-              gradle) eco=maven ;; gomod) eco=go ;; bundler) eco=rubygems ;; cargo) eco=rust ;;
+              npm|npm_and_yarn|bun) eco=npm ;; nuget|composer|pip|maven|pub) ;; uv) eco=pip ;;
+              gradle) eco=maven ;; gomod|go_modules) eco=go ;; bundler) eco=rubygems ;; cargo) eco=rust ;;
               github-actions|github_actions) eco=actions ;;
               *) keep "no advisory ecosystem for $eco" ;;
             esac
@@ -99,8 +101,10 @@ jobs:
           fixed=$(grep -v '^$' <<< "$fixed" | sort -u || true)
           echo "advisories fixed: ${fixed:-none}"
           [[ -n $fixed ]] || keep "fixes no known advisory (version update)"
-          grep -qE ' (high|critical)$' <<< "$fixed" && keep "fixes a high or critical advisory"
-          gh pr close "$PR_URL" --comment "Closed by the severity gate: this update only fixes low or medium advisories ($(awk '{print $1}' <<< "$fixed" | paste -sd, -)). Its alert stays open and is picked up in regular dependency maintenance. Reopen to keep it."
+          # Close only when every fixed advisory is low or medium; high, critical or unknown keeps it.
+          grep -qvE ' (low|medium)$' <<< "$fixed" && keep "fixes a high, critical or unrated advisory"
+          gh pr close "$PR_URL" --comment "Closed by the severity gate: this update only fixes low or medium advisories ($(awk '{print $1}' <<< "$fixed" | paste -sd, -)). Its alert stays open and is picked up in regular dependency maintenance. Reopen to keep it." \
+            || keep "closing failed"
           echo "keep=false" >> "$GITHUB_OUTPUT"
 
   patch-auto-merge:
