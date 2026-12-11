@@ -1,5 +1,6 @@
 # Two jobs on every Dependabot pull request:
-# - severity-gate (always on): closes a pull request that fixes no high or critical advisory.
+# - severity-gate (always on): closes a pull request that fixes no high or critical advisory,
+#   except a patch update where DEPENDABOT_AUTO_MERGE is `true` (that one merges itself).
 # - patch-auto-merge (dormant): merges a kept patch-level pull request once every check is green.
 #
 # patch-auto-merge is installed dormant. The per-repository switch is the Actions variable DEPENDABOT_AUTO_MERGE
@@ -74,9 +75,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_URL: ${{ github.event.pull_request.html_url }}
           DEPS: ${{ steps.meta.outputs.updated-dependencies-json }}
+          AUTO_MERGE: ${{ vars.DEPENDABOT_AUTO_MERGE }}
+          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
         run: |
           set -uo pipefail
           keep() { echo "keep: $1"; echo "keep=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          # Where patch auto-merge is on, a patch merges itself at no human cost: keep it, so its
+          # low or medium alert gets fixed instead of left open.
+          [[ $AUTO_MERGE == true && $UPDATE_TYPE == version-update:semver-patch ]] \
+            && keep "patch update with auto-merge on"
           ids() { gh api --paginate "/advisories?ecosystem=$1&affects=$(jq -rn --arg v "$2" '$v|@uri')&per_page=100" \
             --jq '.[] | "\(.ghsa_id) \(.severity // "unknown")"' || return 1; }
           # A person reopened it after an earlier close by this gate: their call, keep it. Only the
