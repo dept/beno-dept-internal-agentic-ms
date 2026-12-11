@@ -1,6 +1,8 @@
-# Merges Dependabot's patch-level pull requests once every check on them is green.
+# Two jobs on every Dependabot pull request:
+# - severity-gate (always on): closes a pull request that fixes no high or critical advisory.
+# - patch-auto-merge (dormant): merges a kept patch-level pull request once every check is green.
 #
-# Installed dormant. The per-repository switch is the Actions variable DEPENDABOT_AUTO_MERGE
+# patch-auto-merge is installed dormant. The per-repository switch is the Actions variable DEPENDABOT_AUTO_MERGE
 # (Settings > Secrets and variables > Actions > Variables): unset or anything other than `true`
 # skips the job and merges nothing. Set it to `true` to turn patch auto-merge on, delete it to
 # turn it off, no code change and no new pull request either way.
@@ -46,8 +48,64 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Keeps only pull requests that fix a high or critical advisory; closes the rest with a comment.
+  # Runs in every repository, also where DEPENDABOT_AUTO_MERGE is off. dependabot.yml has no
+  # severity filter, so this is where "only high and critical" is enforced. A closed pull request
+  # is not reopened by Dependabot for that version; its alert stays open on the Security tab and
+  # in the monitor, so a low or medium fix is left for regular maintenance, not hidden.
+  # Severity comes from the public GitHub Advisory API (no extra token): the advisories that
+  # affect the old version and no longer affect the new one are the ones this pull request fixes.
+  # Fails open: a lookup error, an unknown ecosystem or a version update (no advisory fixed)
+  # keeps the pull request.
+  severity-gate:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      keep: ${{ steps.gate.outputs.keep }}
+    steps:
+      - name: Read Dependabot metadata
+        id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      - name: Close the pull request unless it fixes a high or critical advisory
+        id: gate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          DEPS: ${{ steps.meta.outputs.updated-dependencies-json }}
+        run: |
+          set -uo pipefail
+          keep() { echo "keep: $1"; echo "keep=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          ids() { gh api "/advisories?ecosystem=$1&affects=$(jq -rn --arg v "$2" '$v|@uri')&per_page=100" \
+            --jq '.[] | "\(.ghsa_id) \(.severity)"' || return 1; }
+          # A person reopened it after an earlier close by this gate: their call, keep it.
+          gh pr view "$PR_URL" --json comments --jq '.comments[].body' | grep -q '^Closed by the severity gate' \
+            && keep "reopened after an earlier severity-gate close"
+          # One page of 100 advisories per version; paginate if a package ever has more.
+          fixed=""
+          while read -r eco name prev new; do
+            case "$eco" in
+              npm|npm_and_yarn) eco=npm ;; nuget|composer|pip|maven|pub) ;;
+              gradle) eco=maven ;; gomod) eco=go ;; bundler) eco=rubygems ;; cargo) eco=rust ;;
+              github-actions|github_actions) eco=actions ;;
+              *) keep "no advisory ecosystem for $eco" ;;
+            esac
+            [[ -n $prev && -n $new ]] || keep "$name has no version pair"
+            before=$(ids "$eco" "$name@$prev") || keep "advisory lookup failed for $name@$prev"
+            after=$(ids "$eco" "$name@$new") || keep "advisory lookup failed for $name@$new"
+            fixed+=$(comm -23 <(sort -u <<< "$before") <(sort -u <<< "$after"))$'\n'
+          done < <(jq -r '.[] | [.packageEcosystem, .dependencyName, .prevVersion, .newVersion] | @tsv' <<< "${DEPS:-[]}")
+          fixed=$(grep -v '^$' <<< "$fixed" | sort -u || true)
+          echo "advisories fixed: ${fixed:-none}"
+          [[ -n $fixed ]] || keep "fixes no known advisory (version update)"
+          grep -qE ' (high|critical)$' <<< "$fixed" && keep "fixes a high or critical advisory"
+          gh pr close "$PR_URL" --comment "Closed by the severity gate: this update only fixes low or medium advisories ($(awk '{print $1}' <<< "$fixed" | paste -sd, -)). Its alert stays open and is picked up in regular dependency maintenance. Reopen to keep it."
+          echo "keep=false" >> "$GITHUB_OUTPUT"
+
   patch-auto-merge:
-    if: github.event.pull_request.user.login == 'dependabot[bot]' && vars.DEPENDABOT_AUTO_MERGE == 'true'
+    needs: severity-gate
+    if: needs.severity-gate.outputs.keep == 'true' && vars.DEPENDABOT_AUTO_MERGE == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

@@ -349,7 +349,7 @@ The project does not get `.github/workflows/maintainer.yml` and needs no `ANTHRO
 
 Ask, verbatim in spirit:
 
-> Install Dependabot patch auto-merge (merges once checks pass, dormant until the `DEPENDABOT_AUTO_MERGE` variable is set to `true`)? Minors and majors stay manual either way. Default yes. [yes / no]
+> Install the Dependabot workflow? It closes pull requests that fix only low or medium advisories (their alerts stay open), and merges patch pull requests once checks pass, dormant until the `DEPENDABOT_AUTO_MERGE` variable is set to `true`. Minors and majors stay manual either way. Default yes. [yes / no]
 
 Generated configs open every pull request against the default branch (Phase 1a), so an auto-merged patch goes straight to whatever a merge there triggers, usually production. Where that releases without a test-branch promotion, answer no, or install it and leave the variable unset.
 
@@ -482,7 +482,7 @@ After all phases complete, output:
 - Owners: [handles], confluence_sync: [true / false, drafts only]
 
 ### Phase 4c: Dependabot patch auto-merge
-- .github/workflows/dependabot-auto-merge.yml: [installed, dormant until DEPENDABOT_AUTO_MERGE=true / declined]
+- .github/workflows/dependabot-auto-merge.yml: [installed (severity gate on, auto-merge dormant until DEPENDABOT_AUTO_MERGE=true) / declined]
 - Dependabot: [security updates only, default branch / not configured]
 
 ### Phase 4d: Branch hygiene

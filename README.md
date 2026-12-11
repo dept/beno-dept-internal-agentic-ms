@@ -230,7 +230,7 @@ project.
 | Workflow | Cadence | What it does |
 |---|---|---|
 | `maintainer.yml` | Twice a month | Not installed in project repositories: the central repository's *Maintain context* workflow runs the Maintainer Agent for every project |
-| `dependabot-auto-merge.yml` | On each Dependabot PR | Merges patch-level updates (including patch security fixes) once every check is green; leaves minors and majors for a human |
+| `dependabot-auto-merge.yml` | On each Dependabot PR | Closes a PR that fixes only low or medium advisories (alert stays open); merges kept patch-level PRs once every check is green when `DEPENDABOT_AUTO_MERGE=true`; leaves minors and majors for a human |
 | `branch-hygiene.yml` | Monthly (1st, 06:00 UTC) | Classifies every branch on origin into tiers and cleans up, dry run by default |
 
 ### Branch hygiene
@@ -340,7 +340,7 @@ dept-agentic-standards/
     │   └── context-ownership/SKILL.md
     ├── workflows/
     │   ├── maintainer.yml            # Scheduled .ai/ drift maintenance (not installed in projects)
-    │   ├── dependabot-auto-merge.yml # Auto-merge green Dependabot patch PRs (opt-in)
+    │   ├── dependabot-auto-merge.yml # Severity gate + auto-merge green Dependabot patch PRs (opt-in)
     │   └── branch-hygiene.yml        # Monthly tiered stale-branch cleanup (opt-in)
     └── agents/support.template.md
 ```

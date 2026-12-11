@@ -3,9 +3,13 @@
 # Bump this when templates, required files, or agent definitions change.
 
 standard:
-  version: "2.14.1"
-  release_date: "2026-12-10"
+  version: "2.15.0"
+  release_date: "2026-12-11"
   changelog:
+    - version: "2.15.0"
+      date: "2026-12-11"
+      changes:
+        - "templates/workflows/dependabot-auto-merge.yml: new `severity-gate` job, always on (not behind `DEPENDABOT_AUTO_MERGE`). It closes a Dependabot pull request with a comment when the advisories it fixes are all low or medium, so only high and critical fixes reach the review queue; `dependabot.yml` has no severity filter. Severity comes from the public GitHub Advisory API (advisories that affect the old version and not the new one), so no PAT or App token is needed. Fails open: a lookup error, an unknown ecosystem or a version update keeps the pull request. A pull request a person reopens after a gate close is kept. The alert stays open, so low and medium fixes stay visible for regular maintenance. `patch-auto-merge` now runs only on pull requests the gate kept. Existing projects get it only by updating their workflow file (not installed by the installer)."
     - version: "2.14.1"
       date: "2026-12-10"
       changes:
