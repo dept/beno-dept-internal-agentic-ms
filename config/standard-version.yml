@@ -3,9 +3,13 @@
 # Bump this when templates, required files, or agent definitions change.
 
 standard:
-  version: "2.15.4"
+  version: "2.15.5"
   release_date: "2026-12-14"
   changelog:
+    - version: "2.15.5"
+      date: "2026-12-14"
+      changes:
+        - "scripts/gen-dependabot.sh: one `security` group per ecosystem instead of `security-patch` + `security-minor`. Dependabot classifies a grouped security update against the package's latest version, not the fixed one, so the split leaked fixes out as single pull requests (seen on a pilot project, where the single group then bundled 7 fixes into one pull request). An all-patch group still auto-merges; a group with a minor waits for a person. NuGet keeps its `exclude-patterns`. Existing projects get it by regenerating `.github/dependabot.yml`; Dependabot closes the old groups' pull requests itself."
     - version: "2.15.4"
       date: "2026-12-14"
       changes:
