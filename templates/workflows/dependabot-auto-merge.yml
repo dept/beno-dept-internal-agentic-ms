@@ -38,11 +38,9 @@ on:
   pull_request_target:
     types: [opened, synchronize, reopened]
 
-permissions:
-  contents: write
-  pull-requests: write
-  checks: read
-  statuses: read
+# Nothing at workflow level: each job asks only for what it uses (pull_request_target runs with
+# a write token, so a job without a block gets nothing).
+permissions: {}
 
 concurrency:
   group: dependabot-auto-merge-${{ github.event.pull_request.number }}
@@ -62,6 +60,10 @@ jobs:
     if: github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Read the PR and its comments, close it with a comment.
+    permissions:
+      contents: read
+      pull-requests: write
     outputs:
       keep: ${{ steps.gate.outputs.keep }}
     steps:
@@ -84,8 +86,9 @@ jobs:
           # low or medium alert gets fixed instead of left open.
           [[ $AUTO_MERGE == true && $UPDATE_TYPE == version-update:semver-patch ]] \
             && keep "patch update with auto-merge on"
-          ids() { gh api --paginate "/advisories?ecosystem=$1&affects=$(jq -rn --arg v "$2" '$v|@uri')&per_page=100" \
-            --jq '.[] | "\(.ghsa_id) \(.severity // "unknown")"' || return 1; }
+          ids() { local eco=$1 pkg=$2
+            gh api --paginate "/advisories?ecosystem=$eco&affects=$(jq -rn --arg v "$pkg" '$v|@uri')&per_page=100" \
+              --jq '.[] | "\(.ghsa_id) \(.severity // "unknown")"' || return 1; }
           # A person reopened it after an earlier close by this gate: their call, keep it. Only the
           # gate's own comment counts, so nobody else can post the marker to skip the gate.
           closes=$(gh pr view "$PR_URL" --json comments \
@@ -119,6 +122,12 @@ jobs:
     if: needs.severity-gate.outputs.keep == 'true' && vars.DEPENDABOT_AUTO_MERGE == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # Read the checks and statuses, merge the pull request.
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+      statuses: read
     steps:
       - name: Read Dependabot metadata
         id: meta

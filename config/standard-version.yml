@@ -3,9 +3,13 @@
 # Bump this when templates, required files, or agent definitions change.
 
 standard:
-  version: "2.15.0"
-  release_date: "2026-12-11"
+  version: "2.15.1"
+  release_date: "2026-12-14"
   changelog:
+    - version: "2.15.1"
+      date: "2026-12-14"
+      changes:
+        - "templates/workflows/dependabot-auto-merge.yml: permissions move from workflow level to each job (`permissions: {}` at the top). `severity-gate` gets `contents: read` and `pull-requests: write`, `patch-auto-merge` keeps `contents: write`, `pull-requests: write`, `checks: read` and `statuses: read`. The workflow runs on `pull_request_target`, so the gate no longer holds a `contents: write` token it never uses. SonarCloud failed the quality gate (security rating C on new code) on a project installing 2.15.0 for the workflow-level write permissions. `ids()` copies its positional parameters into local variables. Existing projects get it only by updating their workflow file."
     - version: "2.15.0"
       date: "2026-12-11"
       changes:
