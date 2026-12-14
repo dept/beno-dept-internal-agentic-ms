@@ -3,9 +3,13 @@
 # Bump this when templates, required files, or agent definitions change.
 
 standard:
-  version: "2.15.2"
+  version: "2.15.3"
   release_date: "2026-12-14"
   changelog:
+    - version: "2.15.3"
+      date: "2026-12-14"
+      changes:
+        - "templates/workflows/dependabot-auto-merge.yml: `patch-auto-merge` also gets `actions: read`. The wait step asks `gh pr checks` for each check's `workflow`, which GitHub resolves through the check's workflow run; without `actions: read` the query failed with \"Resource not accessible by integration (...checkSuite.workflowRun)\", every poll saw 0 checks, and the job waited 55 minutes and merged nothing, while `continue-on-error` kept the job green. Seen on a project running 2.15.1. Existing projects get it only by updating their workflow file."
     - version: "2.15.2"
       date: "2026-12-14"
       changes:
