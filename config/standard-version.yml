@@ -3,9 +3,13 @@
 # Bump this when templates, required files, or agent definitions change.
 
 standard:
-  version: "2.15.5"
+  version: "2.15.6"
   release_date: "2026-12-14"
   changelog:
+    - version: "2.15.6"
+      date: "2026-12-14"
+      changes:
+        - "templates/workflows/dependabot-auto-merge.yml: `patch-auto-merge` runs only when Dependabot triggered the run (`github.actor == 'dependabot[bot]'`). Before, a person pushing a commit onto a Dependabot branch started a `synchronize` run that approved and merged their unreviewed commit once checks were green. The approval and the merge are now pinned to the head commit the run started for (`commit_id` on the review, `gh pr merge --match-head-commit`), so a commit pushed while the checks ran is neither approved nor merged. `severity-gate` is unchanged and still runs on every event. Existing projects get it only by updating their workflow file."
     - version: "2.15.5"
       date: "2026-12-14"
       changes:

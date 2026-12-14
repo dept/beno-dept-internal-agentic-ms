@@ -121,9 +121,15 @@ jobs:
             || keep "closing failed"
           echo "keep=false" >> "$GITHUB_OUTPUT"
 
+  # Only a run Dependabot itself triggered: a person who pushes a commit onto a Dependabot branch
+  # starts a `synchronize` run as themselves, and that commit must get a human review, not an
+  # automatic approval and merge. The gate above still runs for every event on the pull request.
   patch-auto-merge:
     needs: severity-gate
-    if: needs.severity-gate.outputs.keep == 'true' && vars.DEPENDABOT_AUTO_MERGE == 'true'
+    if: >-
+      needs.severity-gate.outputs.keep == 'true'
+      && vars.DEPENDABOT_AUTO_MERGE == 'true'
+      && github.actor == 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     # Read the checks and statuses, merge the pull request.
@@ -216,13 +222,18 @@ jobs:
       # github-actions', which counts as "someone other than the last pusher". Needs "Allow GitHub
       # Actions to create and approve pull requests" (Settings > Actions > General); without it the
       # step warns and the merge still runs, which is enough where no approval is required.
+      # Approve and merge are both pinned to the head commit this run started for: a commit pushed
+      # while the checks ran is not approved, and the merge is refused instead of taking it along.
       - name: Approve
         if: steps.checks.outcome == 'success'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          gh pr review "$PR_URL" --approve --body "Patch update, every check green: approved for auto-merge." \
+          gh api "repos/$REPO/pulls/$PR_NUMBER/reviews" -f event=APPROVE -f commit_id="$HEAD_SHA" \
+            -f body="Patch update, every check green: approved for auto-merge." > /dev/null \
             || echo "::warning::Could not approve; turn on 'Allow GitHub Actions to create and approve pull requests' if the branch requires an approval."
 
       - name: Merge
@@ -230,4 +241,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_URL: ${{ github.event.pull_request.html_url }}
-        run: gh pr merge "$PR_URL" --squash
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: gh pr merge "$PR_URL" --squash --match-head-commit "$HEAD_SHA"
