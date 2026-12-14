@@ -219,7 +219,7 @@ Agent logic is separated from tool-specific wiring — see `agents/*/logic.md` f
 
 ## Automated maintenance workflows
 
-Three GitHub Actions workflows ship as templates under `templates/workflows/`. None of them is
+Four GitHub Actions workflows ship as templates under `templates/workflows/`. None of them is
 installed by `scripts/install.sh`: each is copied into a repository by hand, so a project keeps
 whatever thresholds and schedule it has tuned and a later change to the template never overwrites
 it. The migrate prompt offers the Dependabot and branch hygiene workflows (Phases 4c and 4d) and
@@ -232,6 +232,7 @@ project.
 | `maintainer.yml` | Twice a month | Not installed in project repositories: the central repository's *Maintain context* workflow runs the Maintainer Agent for every project |
 | `dependabot-auto-merge.yml` | On each Dependabot PR | Closes a PR that fixes only low or medium advisories (alert stays open); merges kept patch-level PRs once every check is green when `DEPENDABOT_AUTO_MERGE=true`; leaves minors and majors for a human |
 | `branch-hygiene.yml` | Monthly (1st, 06:00 UTC) | Classifies every branch on origin into tiers and cleans up, dry run by default |
+| `stale-pr-slack.yml` | Mon and Thu 09:30 Amsterdam | Posts PRs open longer than 3 days to the team Slack channel. Single Dependabot PRs are counted, not listed; grouped Dependabot PRs are listed. Needs the `SLACK_BOT_TOKEN` secret and `SLACK_CHANNEL` variable, stays quiet without them |
 
 ### Branch hygiene
 
@@ -341,7 +342,8 @@ dept-agentic-standards/
     ├── workflows/
     │   ├── maintainer.yml            # Scheduled .ai/ drift maintenance (not installed in projects)
     │   ├── dependabot-auto-merge.yml # Severity gate + auto-merge green Dependabot patch PRs (opt-in)
-    │   └── branch-hygiene.yml        # Monthly tiered stale-branch cleanup (opt-in)
+    │   ├── branch-hygiene.yml        # Monthly tiered stale-branch cleanup (opt-in)
+    │   └── stale-pr-slack.yml        # Mon/Thu stale PR digest to Slack (opt-in)
     └── agents/support.template.md
 ```
 
