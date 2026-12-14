@@ -60,28 +60,28 @@ emit() {
   # Dependabot rebases every open pull request when the base branch moves, and
   # each rebase re-runs the whole pipeline. Rebase on demand instead.
   echo "    rebase-strategy: disabled"
-  # Security fixes are grouped per directory, split by update type: a grouped
-  # pull request reports its highest update type, so a separate patch group
-  # stays recognisable as patch-only for the auto-merge workflow. A fix that
-  # needs a major opens on its own, so a breaking bump cannot hold the others
-  # back. Packages that migrate a database on startup (CMS, Hangfire) stay out
-  # of the groups: each security fix for one is its own pull request, merged
-  # by a person, and templates/workflows/dependabot-auto-merge.yml refuses
-  # them as well. No ignore rules here: a name ignore also suppresses security
-  # updates, which would hide a vulnerable package instead of flagging it.
+  # Security fixes are grouped per directory into one pull request. No split by
+  # update type: Dependabot classifies a grouped security update against the
+  # package's latest version, not the fixed one, so a patch/minor split leaked
+  # fixes out as single pull requests. A grouped pull request reports its highest
+  # update type, so the auto-merge workflow merges an all-patch group and leaves
+  # a group with a minor for a person. A fix that needs a major opens on its own,
+  # so a breaking bump cannot hold the others back. Packages that migrate a
+  # database on startup (CMS, Hangfire) stay out of the group: each security fix
+  # for one is its own pull request, merged by a person, and
+  # templates/workflows/dependabot-auto-merge.yml refuses them as well. No ignore
+  # rules here: a name ignore also suppresses security updates, which would hide
+  # a vulnerable package instead of flagging it.
   echo "    groups:"
-  for t in patch minor; do
-    echo "      security-$t:"
-    echo "        applies-to: security-updates"
-    echo "        patterns: [\"*\"]"
-    if [[ "$eco" == "nuget" ]]; then
-      echo "        exclude-patterns:"
-      for pkg in 'EPiServer*' 'Optimizely*' 'Advanced.CMS*' 'Umbraco*' 'uSync*' 'Hangfire*'; do
-        echo "          - \"$pkg\""
-      done
-    fi
-    echo "        update-types: [\"$t\"]"
-  done
+  echo "      security:"
+  echo "        applies-to: security-updates"
+  echo "        patterns: [\"*\"]"
+  if [[ "$eco" == "nuget" ]]; then
+    echo "        exclude-patterns:"
+    for pkg in 'EPiServer*' 'Optimizely*' 'Advanced.CMS*' 'Umbraco*' 'uSync*' 'Hangfire*'; do
+      echo "          - \"$pkg\""
+    done
+  fi
 }
 
 # grep exits 1 on no matches; `|| true` keeps that from tripping set -e/pipefail.
