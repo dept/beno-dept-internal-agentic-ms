@@ -2,6 +2,8 @@
 # - severity-gate (always on): closes a pull request that fixes no high or critical advisory,
 #   except a patch update where DEPENDABOT_AUTO_MERGE is `true` (that one merges itself).
 # - patch-auto-merge (dormant): merges a kept patch-level pull request once every check is green.
+#   Only pull requests that hold Dependabot's commits alone: a person's push (or "Update branch")
+#   makes it a manual merge.
 #
 # patch-auto-merge is installed dormant. The per-repository switch is the Actions variable DEPENDABOT_AUTO_MERGE
 # (Settings > Secrets and variables > Actions > Variables): unset or anything other than `true`
@@ -224,8 +226,33 @@ jobs:
       # step warns and the merge still runs, which is enough where no approval is required.
       # Approve and merge are both pinned to the head commit this run started for: a commit pushed
       # while the checks ran is not approved, and the merge is refused instead of taking it along.
-      - name: Approve
+      # Before that, the head must still be that commit and every commit on the branch Dependabot's:
+      # a person's commit pushed earlier and carried into a later Dependabot run is merged by a person.
+      - name: Verify the head and its commits
+        id: verify
         if: steps.checks.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$REPO/pulls/$PR_NUMBER" --jq .head.sha)
+          if [[ $head != "$HEAD_SHA" ]]; then
+            echo "::notice::Head moved from $HEAD_SHA to $head while the checks ran; the run for the new head decides."
+            exit 0
+          fi
+          others=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/commits" \
+            --jq '.[] | select(.author.login != "dependabot[bot]") | .sha')
+          if [[ -n $others ]]; then
+            echo "::notice::Commits not by Dependabot, left for a person to review and merge: $(paste -sd, - <<< "$others")"
+            exit 0
+          fi
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+
+      - name: Approve
+        if: steps.verify.outputs.ok == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -237,7 +264,7 @@ jobs:
             || echo "::warning::Could not approve; turn on 'Allow GitHub Actions to create and approve pull requests' if the branch requires an approval."
 
       - name: Merge
-        if: steps.checks.outcome == 'success'
+        if: steps.verify.outputs.ok == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_URL: ${{ github.event.pull_request.html_url }}
