@@ -3,9 +3,13 @@
 # Bump this when templates, required files, or agent definitions change.
 
 standard:
-  version: "2.15.3"
+  version: "2.15.4"
   release_date: "2026-12-14"
   changelog:
+    - version: "2.15.4"
+      date: "2026-12-14"
+      changes:
+        - "templates/workflows/dependabot-auto-merge.yml: `patch-auto-merge` approves the pull request as github-actions before merging. The organization's default-branch ruleset requires approval of the last push; Dependabot pushes last and nobody approves, so the merge is refused with \"the base branch policy prohibits the merge\" even with every check green (seen on a pull request in a repository under that ruleset). The approval needs \"Allow GitHub Actions to create and approve pull requests\"; without it the step only warns and the merge still runs, as before. prompts/migrate.prompt.md Phase 4c names the setting. Existing projects get it only by updating their workflow file."
     - version: "2.15.3"
       date: "2026-12-14"
       changes:

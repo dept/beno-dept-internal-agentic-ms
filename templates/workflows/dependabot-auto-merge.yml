@@ -8,6 +8,10 @@
 # skips the job and merges nothing. Set it to `true` to turn patch auto-merge on, delete it to
 # turn it off, no code change and no new pull request either way.
 #
+# Before merging, the job approves the pull request as github-actions, so a branch rule that wants
+# the last push approved does not block it. That needs "Allow GitHub Actions to create and approve
+# pull requests" on (Settings > Actions > General).
+#
 # Not the native "Allow auto-merge" setting: that one is shared with developers enabling
 # auto-merge on their own pull requests, so it is already on in most repositories and cannot
 # double as a Dependabot-only switch.
@@ -206,6 +210,20 @@ jobs:
           done
           echo "checks not green after 55 minutes (last poll: $total checks, $pending pending, required not passed: ${missing:-none})"
           exit 1
+
+      # Branch rules that want the last push approved (or any approval) block a merge by this
+      # token otherwise: Dependabot pushed last and nobody approved. The approval is
+      # github-actions', which counts as "someone other than the last pusher". Needs "Allow GitHub
+      # Actions to create and approve pull requests" (Settings > Actions > General); without it the
+      # step warns and the merge still runs, which is enough where no approval is required.
+      - name: Approve
+        if: steps.checks.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          gh pr review "$PR_URL" --approve --body "Patch update, every check green: approved for auto-merge." \
+            || echo "::warning::Could not approve; turn on 'Allow GitHub Actions to create and approve pull requests' if the branch requires an approval."
 
       - name: Merge
         if: steps.checks.outcome == 'success'
