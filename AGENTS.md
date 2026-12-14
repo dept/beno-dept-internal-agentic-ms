@@ -81,7 +81,7 @@ of its own. `standards/agentic-project-standard.md` is the formal definition.
   explain it.
 
 - **Nothing in `templates/workflows/` is installed by the installer.** `maintainer.yml`,
-  `dependabot-auto-merge.yml` and `branch-hygiene.yml` are not in
+  `dependabot-auto-merge.yml`, `branch-hygiene.yml` and `stale-pr-slack.yml` are not in
   `ARTIFACTS`, so no `--update` refresh propagates a change to it and every already-migrated repo
   keeps whatever workflow its migration wrote. That is why 2.6.0's default-branch guard was still
   missing from eight client repos weeks later, and why `scripts/validate.sh` asserts the guard

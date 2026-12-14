@@ -3,9 +3,13 @@
 # Bump this when templates, required files, or agent definitions change.
 
 standard:
-  version: "2.15.1"
+  version: "2.15.2"
   release_date: "2026-12-14"
   changelog:
+    - version: "2.15.2"
+      date: "2026-12-14"
+      changes:
+        - "templates/workflows/stale-pr-slack.yml is new in the standard: the Mon/Thu 09:30 stale PR Slack digest that ten MS repositories already ran as a hand-copied file. Single Dependabot PRs are no longer listed; one context line counts them and links to all open Dependabot PRs. Grouped Dependabot PRs stay listed: a PR counts as grouped when its title names a group (npm) or its branch ends in `<group>-<10 hex>` (NuGet titles a group \"Bump X and 4 others\"). The digest still posts nothing when no other PR is stale. A null author (deleted account) no longer fails the run, and titles are cut before HTML escaping so a cut never splits an entity. Like the other workflow templates it is not installed by the installer: existing copies get this only by copying the file by hand."
     - version: "2.15.1"
       date: "2026-12-14"
       changes:
