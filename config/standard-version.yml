@@ -3,9 +3,13 @@
 # Bump this when templates, required files, or agent definitions change.
 
 standard:
-  version: "2.15.6"
-  release_date: "2026-12-14"
+  version: "2.15.7"
+  release_date: "2026-12-16"
   changelog:
+    - version: "2.15.7"
+      date: "2026-12-16"
+      changes:
+        - "scripts/validate.sh: the reference-integrity check also tries a named path with a trailing slash before failing it as missing. It strips the slash before asking `git check-ignore`, and a directory pattern such as `.claude/worktrees/` in `.gitignore` only matches the slashed form, so a skill that documents an ignored local-only directory that does not exist yet failed validation."
     - version: "2.15.6"
       date: "2026-12-14"
       changes:

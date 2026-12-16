@@ -117,7 +117,10 @@ check_references() {
       # A path git is told to ignore is absent on purpose: a repo that documents a local-only file
       # (`.claude/settings.local.json`) is describing its layout correctly, not naming a dead path.
       # `check-ignore` honours `.gitignore` and `.git/info/exclude`, which is where such files live.
-      if git -C "${PROJECT_DIR}" check-ignore -q "$ref" 2>/dev/null; then continue; fi
+      # The trailing slash was stripped above, and a directory pattern (`.claude/worktrees/`) only
+      # matches a path that ends in one, so an absent ignored directory is checked in both forms.
+      if git -C "${PROJECT_DIR}" check-ignore -q "$ref" 2>/dev/null \
+        || git -C "${PROJECT_DIR}" check-ignore -q "$ref/" 2>/dev/null; then continue; fi
       # -e follows symlinks, so a mirror whose source is gone fails here too, which is the point.
       if [[ ! -e "${PROJECT_DIR}/${ref}" ]]; then
         echo -e "  ${RED}✗${NC} ${f#${PROJECT_DIR}/}:${line} names ${ref}, which does not exist"
