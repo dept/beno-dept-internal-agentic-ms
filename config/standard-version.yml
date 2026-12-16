@@ -3,9 +3,13 @@
 # Bump this when templates, required files, or agent definitions change.
 
 standard:
-  version: "2.15.7"
+  version: "2.15.8"
   release_date: "2026-12-16"
   changelog:
+    - version: "2.15.8"
+      date: "2026-12-16"
+      changes:
+        - "scripts/onboard-central.sh no longer takes `--owners` and no longer writes a CODEOWNERS line into the central context repository, which has no CODEOWNERS file: maintenance pull requests there are approved by the App and merged by the workflow. prompts/migrate.prompt.md drops the owners step from Phase 4b and the `--owners` reuse note from Phase 1b."
     - version: "2.15.7"
       date: "2026-12-16"
       changes:

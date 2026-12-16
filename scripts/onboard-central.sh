@@ -1,23 +1,22 @@
 #!/usr/bin/env bash
 # Hands a freshly migrated project's context to the central context repository.
 #
-#   bash scripts/onboard-central.sh <org/repo> [--branch <b>] [--owners "@a @b"]
-#                                   [--no-confluence-sync] [--dry-run]
+#   bash scripts/onboard-central.sh <org/repo> [--branch <b>] [--no-confluence-sync] [--dry-run]
 #
 # Run from the project root after Phases 1 to 4, while .ai/ (gitignored) and
 # .agents/skills/codebase-overview/ are still in the working tree. It clones
 # dept/beno-dept-ms-agentic-context into a temporary directory, imports both with the central
-# repository's own scripts/ctx.sh, lists the project, adds a CODEOWNERS line and
-# opens a pull request. --dry-run stops before the push and prints where the clone is.
+# repository's own scripts/ctx.sh, lists the project and opens a pull
+# request. The central repository has no CODEOWNERS. --dry-run stops before the push
+# and prints where the clone is.
 set -euo pipefail
 
 CENTRAL="${CENTRAL_REPO:-dept/beno-dept-ms-agentic-context}"
-repo="" branch="" owners="" sync=true dry=0
+repo="" branch="" sync=true dry=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --branch) branch="$2"; shift 2 ;;
-    --owners) owners="$2"; shift 2 ;;
     --no-confluence-sync) sync=false; shift ;;
     --dry-run) dry=1; shift ;;
     -*) echo "onboard-central: unknown option $1" >&2; exit 2 ;;
@@ -26,7 +25,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ ! "$repo" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]]; then
-  echo "usage: onboard-central.sh <org/repo> [--branch <b>] [--owners \"@a @b\"] [--no-confluence-sync] [--dry-run]" >&2
+  echo "usage: onboard-central.sh <org/repo> [--branch <b>] [--no-confluence-sync] [--dry-run]" >&2
   exit 2
 fi
 if [[ ! -f .ai/.meta.yml ]]; then
@@ -59,13 +58,7 @@ bash scripts/ctx.sh import "$slug" "$proj"
 printf '  - repo: %s\n    branch: %s\n    confluence_sync: %s\n' \
   "$repo" "$branch" "$sync" >> projects.yml
 
-if [[ -n "$owners" ]]; then
-  mkdir -p .github
-  printf '/projects/%s/ %s\n' "$slug" "$owners" >> .github/CODEOWNERS
-fi
-
 git add projects.yml "projects/$slug"
-[[ -f .github/CODEOWNERS ]] && git add .github/CODEOWNERS
 git commit -q -m "feat: onboard $repo
 
 Imported from a fresh migration with the DEPT standard (scripts/onboard-central.sh)."

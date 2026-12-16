@@ -293,8 +293,7 @@ touches the code; only a person knows who the client manager and delivery lead a
    > - QA: ...
 
 3. Keep the answers for Phase 2, which writes them into the `## Team` table with today's date as
-   `Last checked`. An `Unknown` role goes into Missing Information. Phase 4b reuses the tech lead
-   and one developer as `--owners`.
+   `Last checked`. An `Unknown` role goes into Missing Information.
 
 If `gh` is unavailable, skip step 1 and ask step 2 without suggestions.
 
@@ -327,19 +326,17 @@ repository.
 
 1. Run `bash scripts/validate.sh .` and resolve every FAIL. This is the last time the context is
    checked in the project; after the handoff the central workflow checks it.
-2. Take the owners from the Phase 1b answers (GitHub handles of the tech lead and one developer;
-   ask only if those were `Unknown`) and confirm whether Confluence was published in Phase 3.
+2. Confirm whether Confluence was published in Phase 3.
 3. Run, from the project root:
 
    ```bash
-   bash scripts/onboard-central.sh <org>/<repo> --owners "@lead @dev"
+   bash scripts/onboard-central.sh <org>/<repo>
    ```
 
    Add `--no-confluence-sync` when Phase 3 only staged drafts. It imports `.ai/` and
-   `.agents/skills/codebase-overview/`, lists the project in `projects.yml`, adds
-   the CODEOWNERS line and prints the pull request URL. `--dry-run` shows the commit without pushing.
+   `.agents/skills/codebase-overview/`, lists the project in `projects.yml` and prints the pull request URL. `--dry-run` shows the commit without pushing.
 4. Record the URL for the completion summary and this project's pull request description. Do not
-   merge it: its reviewers are the central repository's owners.
+   merge it.
 
 The project does not get `.github/workflows/maintainer.yml` and needs no `ANTHROPIC_API_KEY` or
 `CONFLUENCE_*` secret: the central repository holds them.
